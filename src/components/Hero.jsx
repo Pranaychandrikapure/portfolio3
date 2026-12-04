@@ -18,7 +18,7 @@ const Hero = () => {
         <h2>Hello, I'm <span className="text-gradient">Pranay</span></h2>
         <h1>SOFTWARE<br/>DEVELOPER</h1>
         <p style={{ maxWidth: '800px' }}>
-          Software Engineer with experience in developing scalable enterprise applications using Java, Spring Boot, PostgreSQL, Redis, Kafka, and Akka. Currently working on large-scale commodity trading and eAuction platforms at NCDEX e-Markets Ltd. Experienced in designing REST APIs, microservices, real-time event-driven systems, and distributed architectures. Passionate about backend engineering, system design, and high-performance applications.
+          Software developer with experience in developing scalable enterprise applications using Java, Spring Boot, PostgreSQL, Redis, Kafka, and Akka. Currently working on large-scale commodity trading and eAuction platforms at NCDEX e-Markets Ltd. Experienced in designing REST APIs, microservices, real-time event-driven systems, and distributed architectures. Passionate about backend engineering, system design, and high-performance applications.
         </p>
         <a 
           href="https://docs.google.com/uc?export=download&id=1DaTCzsVR_FRxKXvZ3pMNU6s4KZ7F_Be4" 
