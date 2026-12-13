@@ -1,11 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-const LAYERS = [
-  { count: 180, speed: 0.055, sway: 9, size: 3.5, opacity: 0.43 },
-  { count: 105, speed: 0.19, sway: 24, size: 6, opacity: 0.66 },
-  { count: 42, speed: 0.42, sway: 54, size: 12, opacity: 0.9 },
-];
-const wrap = (value, period) => ((value % period) + period) % period;
+const COUNT = 1000;
 const FRAME_INTERVAL = 1000 / 30;
 
 function createStars() {
@@ -15,15 +10,11 @@ function createStars() {
     return seed / 4294967296;
   }
 
-  return LAYERS.map((layer) => ({
-    ...layer,
-    stars: Array.from({ length: layer.count }, () => ({
-      x: random(),
-      y: random(),
-      size: 0.55 + random() * 0.8,
-      glow: 0.6 + random() * 0.4,
-      phase: random() * Math.PI * 2,
-    })),
+  return Array.from({ length: COUNT }, () => ({
+    x: (random() - 0.5) * 25,
+    y: (random() - 0.5) * 25,
+    z: (random() - 0.5) * 10 - 1,
+    glow: 0.6 + random() * 0.4,
   }));
 }
 
@@ -31,27 +22,23 @@ function paintStarField(canvas) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return undefined;
 
-  const layers = createStars();
+  const stars = createStars();
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   const sprite = document.createElement('canvas');
   sprite.width = sprite.height = 32;
   const brush = sprite.getContext('2d');
   if (!brush) return undefined;
   const glow = brush.createRadialGradient(16, 16, 0, 16, 16, 16);
-  glow.addColorStop(0, '#f0daff');
-  glow.addColorStop(0.23, '#b667ff');
-  glow.addColorStop(0.53, 'rgba(140, 47, 237, .6)');
+  glow.addColorStop(0, '#b16df0');
+  glow.addColorStop(0.25, '#8a2be2');
+  glow.addColorStop(0.56, 'rgba(138, 43, 226, .34)');
   glow.addColorStop(1, 'rgba(112, 19, 223, 0)');
   brush.fillStyle = glow;
   brush.fillRect(0, 0, 32, 32);
 
   let width = 0;
   let height = 0;
-  const finePointer = matchMedia('(pointer: fine)');
-  let targetX = 0;
-  let targetY = 0;
-  let pointerX = 0;
-  let pointerY = 0;
+  let depth = 0;
   let scroll = 0;
   let raf = 0;
   let last = 0;
@@ -59,22 +46,26 @@ function paintStarField(canvas) {
 
   function paint(time) {
     if (!width || !height) return;
-    const still = preference.matches;
-    const wrapX = width + 48;
-    const wrapY = height + 48;
+    // Match the original particle scene's slow rotation and perspective camera.
+    // The same world-space scroll shift projects farther for nearby points.
+    const cosY = Math.cos(time * 0.015);
+    const sinY = Math.sin(time * 0.015);
+    const cosX = Math.cos(time * 0.005);
+    const sinX = Math.sin(time * 0.005);
+    const parallax = preference.matches ? 0 : Math.min(8, scroll * 0.0023);
     ctx.clearRect(0, 0, width, height);
 
-    for (const layer of layers) {
-      const shiftX = still ? 0 : pointerX * layer.sway + time * layer.speed * 7;
-      const shiftY = still ? 0 : pointerY * layer.sway - scroll * layer.speed;
-      for (const star of layer.stars) {
-        const x = wrap(star.x * wrapX + shiftX, wrapX) - 24;
-        const y = wrap(star.y * wrapY + shiftY, wrapY) - 24;
-        const size = layer.size * star.size;
-        const twinkle = still ? 1 : 0.88 + 0.12 * Math.sin(time * 1.45 + star.phase);
-        ctx.globalAlpha = layer.opacity * star.glow * twinkle;
-        ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
-      }
+    for (const star of stars) {
+      const planeZ = star.z * cosY - star.x * sinY;
+      const z = 5 - (planeZ * cosX + star.y * sinX);
+      if (z < 0.85) continue;
+      const zoom = depth / z;
+      const x = width / 2 + (star.x * cosY + star.z * sinY) * zoom;
+      const y = height / 2 - (star.y * cosX - planeZ * sinX + parallax) * zoom;
+      const size = Math.min(6, Math.max(1.2, zoom * 0.055));
+      if (x < -size || x > width + size || y < -size || y > height + size) continue;
+      ctx.globalAlpha = 0.6 * star.glow * (1 - 0.65 * Math.max(0, Math.min(1, y / height)));
+      ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
     }
   }
 
@@ -86,6 +77,7 @@ function paintStarField(canvas) {
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    depth = height / (2 * Math.tan(25 * Math.PI / 180));
     scroll = Math.max(0, window.scrollY);
     paint(age);
   }
@@ -96,9 +88,7 @@ function paintStarField(canvas) {
     const elapsed = now - last;
     if (elapsed >= FRAME_INTERVAL) {
       age += Math.min(elapsed, 100) / 1000;
-      scroll += (Math.max(0, window.scrollY) - scroll) * 0.32;
-      pointerX += (targetX - pointerX) * 0.16;
-      pointerY += (targetY - pointerY) * 0.16;
+      scroll += (Math.max(0, window.scrollY) - scroll) * 0.28;
       paint(age);
       last = now - (elapsed % FRAME_INTERVAL);
     }
@@ -117,28 +107,14 @@ function paintStarField(canvas) {
     }
   }
 
-  function onPointer(event) {
-    if (preference.matches || !finePointer.matches || !width || !height) return;
-    targetX = 2 * event.clientX / width - 1;
-    targetY = 2 * event.clientY / height - 1;
-  }
-
-  function resetPointer() {
-    targetX = targetY = 0;
-  }
-
   resize();
   sync();
-  window.addEventListener('pointermove', onPointer, { passive: true });
-  document.documentElement.addEventListener('pointerleave', resetPointer);
   window.addEventListener('resize', resize, { passive: true });
   document.addEventListener('visibilitychange', sync);
   preference.addEventListener('change', sync);
   return () => {
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', resize);
-    window.removeEventListener('pointermove', onPointer);
-    document.documentElement.removeEventListener('pointerleave', resetPointer);
     document.removeEventListener('visibilitychange', sync);
     preference.removeEventListener('change', sync);
   };
@@ -159,7 +135,7 @@ export default function Background() {
   }, []);
 
   return (
-    <div className="panther-bg-container" aria-hidden="true">
+    <div className="panther-bg-container" aria-hidden="true" style={{ background: '#020202' }}>
       <canvas ref={ref} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
       <div className="shooting-stars-container">
         {Array.from({ length: 5 }, (_, i) => <span className="shooting-star" key={i} />)}
