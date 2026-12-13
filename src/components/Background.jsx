@@ -1,6 +1,11 @@
 import { useEffect, useRef } from 'react';
 
-const COUNT = 700;
+const LAYERS = [
+  { count: 180, speed: 0.055, sway: 9, size: 3.5, opacity: 0.43 },
+  { count: 105, speed: 0.19, sway: 24, size: 6, opacity: 0.66 },
+  { count: 42, speed: 0.42, sway: 54, size: 12, opacity: 0.9 },
+];
+const wrap = (value, period) => ((value % period) + period) % period;
 const FRAME_INTERVAL = 1000 / 30;
 
 function createStars() {
@@ -10,11 +15,15 @@ function createStars() {
     return seed / 4294967296;
   }
 
-  return Array.from({ length: COUNT }, () => ({
-    x: (random() - 0.5) * 25,
-    y: (random() - 0.5) * 25,
-    z: (random() - 0.5) * 10 - 1,
-    glow: 0.35 + random() * 0.65,
+  return LAYERS.map((layer) => ({
+    ...layer,
+    stars: Array.from({ length: layer.count }, () => ({
+      x: random(),
+      y: random(),
+      size: 0.55 + random() * 0.8,
+      glow: 0.6 + random() * 0.4,
+      phase: random() * Math.PI * 2,
+    })),
   }));
 }
 
@@ -22,7 +31,7 @@ function paintStarField(canvas) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return undefined;
 
-  const stars = createStars();
+  const layers = createStars();
   const preference = matchMedia('(prefers-reduced-motion: reduce)');
   const sprite = document.createElement('canvas');
   sprite.width = sprite.height = 32;
@@ -38,27 +47,34 @@ function paintStarField(canvas) {
 
   let width = 0;
   let height = 0;
-  let depth = 0;
-  let pageDepth = 1;
+  const finePointer = matchMedia('(pointer: fine)');
+  let targetX = 0;
+  let targetY = 0;
+  let pointerX = 0;
+  let pointerY = 0;
+  let scroll = 0;
   let raf = 0;
   let last = 0;
   let age = 0;
 
   function paint(time) {
-    const cos = Math.cos(time * 0.015);
-    const sin = Math.sin(time * 0.015);
-    const parallax = preference.matches ? 0 : Math.min(1, window.scrollY / pageDepth) * 8;
+    if (!width || !height) return;
+    const still = preference.matches;
+    const wrapX = width + 48;
+    const wrapY = height + 48;
     ctx.clearRect(0, 0, width, height);
-    for (const star of stars) {
-      const z = 6 - (star.z * cos - star.x * sin);
-      if (z < 0.8) continue;
-      const zoom = depth / z;
-      const x = width / 2 + (star.x * cos + star.z * sin) * zoom;
-      const y = height / 2 + (star.y - parallax) * zoom;
-      const size = Math.min(11, Math.max(2, zoom * 0.1));
-      if (x < -size || x > width + size || y < -size || y > height + size) continue;
-      ctx.globalAlpha = star.glow * (0.9 - 0.38 * y / height);
-      ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
+
+    for (const layer of layers) {
+      const shiftX = still ? 0 : pointerX * layer.sway + time * layer.speed * 7;
+      const shiftY = still ? 0 : pointerY * layer.sway - scroll * layer.speed;
+      for (const star of layer.stars) {
+        const x = wrap(star.x * wrapX + shiftX, wrapX) - 24;
+        const y = wrap(star.y * wrapY + shiftY, wrapY) - 24;
+        const size = layer.size * star.size;
+        const twinkle = still ? 1 : 0.88 + 0.12 * Math.sin(time * 1.45 + star.phase);
+        ctx.globalAlpha = layer.opacity * star.glow * twinkle;
+        ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
+      }
     }
   }
 
@@ -70,8 +86,7 @@ function paintStarField(canvas) {
     canvas.width = Math.round(width * scale);
     canvas.height = Math.round(height * scale);
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    depth = height / (2 * Math.tan(25 * Math.PI / 180));
-    pageDepth = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    scroll = Math.max(0, window.scrollY);
     paint(age);
   }
 
@@ -81,6 +96,9 @@ function paintStarField(canvas) {
     const elapsed = now - last;
     if (elapsed >= FRAME_INTERVAL) {
       age += Math.min(elapsed, 100) / 1000;
+      scroll += (Math.max(0, window.scrollY) - scroll) * 0.32;
+      pointerX += (targetX - pointerX) * 0.16;
+      pointerY += (targetY - pointerY) * 0.16;
       paint(age);
       last = now - (elapsed % FRAME_INTERVAL);
     }
@@ -99,14 +117,28 @@ function paintStarField(canvas) {
     }
   }
 
+  function onPointer(event) {
+    if (preference.matches || !finePointer.matches || !width || !height) return;
+    targetX = 2 * event.clientX / width - 1;
+    targetY = 2 * event.clientY / height - 1;
+  }
+
+  function resetPointer() {
+    targetX = targetY = 0;
+  }
+
   resize();
   sync();
+  window.addEventListener('pointermove', onPointer, { passive: true });
+  document.documentElement.addEventListener('pointerleave', resetPointer);
   window.addEventListener('resize', resize, { passive: true });
   document.addEventListener('visibilitychange', sync);
   preference.addEventListener('change', sync);
   return () => {
     cancelAnimationFrame(raf);
     window.removeEventListener('resize', resize);
+    window.removeEventListener('pointermove', onPointer);
+    document.documentElement.removeEventListener('pointerleave', resetPointer);
     document.removeEventListener('visibilitychange', sync);
     preference.removeEventListener('change', sync);
   };
