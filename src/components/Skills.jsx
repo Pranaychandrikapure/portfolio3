@@ -1,75 +1,71 @@
-import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 
-const skillsData = [
-  { name: 'Java', level: 'Advanced' },
-  { name: 'Spring Boot', level: 'Advanced' },
-  { name: 'Angular', level: 'Intermediate' },
-  { name: 'Redis', level: 'Intermediate' },
-  { name: 'PostgreSQL', level: 'Advanced' },
-  { name: 'Kafka', level: 'Intermediate' },
-  { name: 'Django', level: 'Advanced' },
-  { name: 'React.js', level: 'Expert' },
-  { name: 'Redux', level: 'Advanced' },
-  { name: 'HTML', level: 'Expert' },
-  { name: 'CSS', level: 'Expert' },
-  { name: 'JavaScript', level: 'Expert' },
-  { name: 'Flutter', level: 'Intermediate' },
-  { name: 'Firebase', level: 'Advanced' },
-  { name: 'OCR', level: 'Intermediate' },
-  { name: 'Node-RED', level: 'Intermediate' },
-  { name: 'SQL', level: 'Advanced' },
-  { name: 'C', level: 'Intermediate' },
-  { name: 'C++', level: 'Intermediate' },
-  { name: 'Python', level: 'Expert' },
-  { name: 'Dart', level: 'Intermediate' }
+const skillGroups = [
+  {
+    title: 'Backend',
+    skills: ['Java', 'Spring Boot', 'REST APIs', 'Microservices'],
+  },
+  {
+    title: 'Frontend',
+    skills: ['Angular', 'TypeScript', 'JavaScript', 'HTML', 'CSS'],
+  },
+  {
+    title: 'Data & messaging',
+    skills: ['PostgreSQL', 'SQL', 'Redis', 'Apache Kafka'],
+  },
+  {
+    title: 'Performance & reliability',
+    skills: ['API caching', 'Load testing', 'Production debugging', 'SQL troubleshooting'],
+  },
+  {
+    title: 'Project experience',
+    skills: ['React', 'Next.js'],
+  },
 ];
 
 const Skills = () => {
+  const reduceMotion = useReducedMotion();
+
   return (
-    <section id="skills" style={{ minHeight: '60vh', padding: '100px 5%' }}>
-      <motion.h2 
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        style={{ fontSize: '3rem', marginBottom: '4rem', textAlign: 'center' }}
-      >
+    <section id="skills" aria-labelledby="skills-heading" style={{ minHeight: '60vh', padding: '100px 5%' }}>
+      <h2 id="skills-heading" style={{ fontSize: 'clamp(2rem, 6vw, 3rem)', textAlign: 'center' }}>
         Core <span className="text-gradient">Skills</span>
-      </motion.h2>
+      </h2>
+      <p style={{ maxWidth: '42rem', margin: '1rem auto 2.5rem', textAlign: 'center' }}>
+        I build Java and Spring Boot services and Angular interfaces for live trading and e-auction workflows.
+      </p>
 
       <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '1.5rem',
-        justifyContent: 'center',
-        maxWidth: '1200px',
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 16rem), 1fr))',
+        gap: '1.25rem',
+        maxWidth: '72rem',
         margin: '0 auto'
       }}>
-        {skillsData.map((skill, index) => (
+        {skillGroups.map(({ title, skills }) => (
           <motion.div
-            key={index}
+            key={title}
             className="glass"
-            initial={{ opacity: 0, scale: 0.8 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true, margin: '-50px' }}
-            transition={{ duration: 0.5, delay: (index % 10) * 0.05 }}
-            whileHover={{ scale: 1.1, borderColor: 'var(--accent-purple)' }}
-            style={{
-              padding: '1rem 2rem',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              cursor: 'pointer',
-              border: '1px solid rgba(255, 255, 255, 0.1)',
-              minWidth: '150px'
-            }}
+            initial={false}
+            whileHover={reduceMotion ? undefined : { y: -4, borderColor: 'var(--accent-purple)' }}
+            style={{ padding: '1.25rem', border: '1px solid rgba(255, 255, 255, 0.1)' }}
           >
-            <h3 style={{ fontSize: '1.5rem', marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
-              {skill.name}
+            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.85rem', color: 'var(--text-primary)' }}>
+              {title}
             </h3>
-            <span style={{ fontSize: '0.9rem', color: 'var(--accent-cyan)', letterSpacing: '1px', textTransform: 'uppercase' }}>
-              {skill.level}
-            </span>
+            <ul role="list" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', padding: 0, margin: 0, listStyle: 'none' }}>
+              {skills.map((skill) => (
+                <li key={skill} style={{
+                  color: 'var(--text-primary)',
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  borderRadius: '999px',
+                  padding: '0.3rem 0.7rem',
+                  fontSize: '0.9rem'
+                }}>
+                  {skill}
+                </li>
+              ))}
+            </ul>
           </motion.div>
         ))}
       </div>
